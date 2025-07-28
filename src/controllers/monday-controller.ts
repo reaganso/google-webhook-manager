@@ -117,7 +117,7 @@ const handleCreateUpdate = async (req: Request, res: Response) => {
     const assets = await getUpdateAssets(token, req.body.event.updateId);
 
     if (!assets) {
-      return res.status(200).send(req.body);
+      return res.status(200).json(req.body);
     }
 
     assets.forEach(async (asset: any) => {
@@ -131,7 +131,7 @@ const handleCreateUpdate = async (req: Request, res: Response) => {
       );
     });
 
-    return res.status(200).send(req.body);
+    return res.status(200).json(req.body);
   } catch (err) {
     res.status(500).json({ error: (err as Error).message });
   }
@@ -146,7 +146,7 @@ const handleDeleteUpdate = async (req: Request, res: Response) => {
       req.body.event.updateId
     );
 
-    return res.status(200).send(req.body);
+    return res.status(200).json(req.body);
   } catch (err) {
     res.status(500).json({ error: (err as Error).message });
   }
@@ -158,7 +158,7 @@ const handleEditUpdate = async (req: Request, res: Response) => {
     const assets = await getUpdateAssets(token, req.body.event.updateId);
 
     if (!assets) {
-      return res.status(200).send(req.body);
+      return res.status(200).json(req.body);
     }
 
     assets.forEach(async (asset: any) => {
@@ -172,7 +172,7 @@ const handleEditUpdate = async (req: Request, res: Response) => {
       );
     });
 
-    return res.status(200).send(req.body);
+    return res.status(200).json(req.body);
   } catch (err) {
     res.status(500).json({ error: (err as Error).message });
   }

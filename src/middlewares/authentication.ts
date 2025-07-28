@@ -118,10 +118,10 @@ async function checkOAuthToken(req: Request, res: Response) {
 
     const oAuthToken = storageResponse ? storageResponse : null;
 
-    return res.status(200).send({ authenticated: !!oAuthToken, oAuthToken });
+    return res.status(200).json({ authenticated: !!oAuthToken, oAuthToken });
   } catch (err) {
     logger.error((err as Error).message);
-    return res.status(500).send({ message: 'Error checking Oauth' });
+    return res.status(500).json({ message: 'Error checking Oauth' });
   }
 }
 
