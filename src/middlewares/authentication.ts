@@ -133,11 +133,6 @@ async function exchangeAuthorizationCodeForToken(
   clientSecret: string
 ) {
   try {
-    // Work around Node.js default behavior of preventing self signed certs when running
-    if (process.env.ENVIRONMENT === 'DEV') {
-      process.env['NODE_TLS_REJECT_UNAUTHORIZED'] = '0';
-    }
-
     const LIVE_URL = envManager.get('LIVE_URL');
     const CLIENT_ID = envManager.get('CLIENT_ID');
 
