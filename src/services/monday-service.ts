@@ -1,21 +1,38 @@
-import { log } from 'console';
 import { graphQLQueryManager } from '../utils/graphql-query-manager';
 import logger from '../utils/logger';
 
 const getAllBoardsOnAccount = async (oauthTokenFromSecureStorage: string) => {
   try {
-    const query = `query {
-      boards {
+    // Monday returns a single page of boards (default 25). Page through the
+    // API until we've collected every board so the client can search/paginate
+    // the full set. The MAX_PAGES guard prevents a runaway loop.
+    const PAGE_SIZE = 100;
+    const MAX_PAGES = 200;
+    const query = `query ($limit: Int!, $page: Int!) {
+      boards (limit: $limit, page: $page) {
         id
         name
       }
     }`;
 
-    const response = await graphQLQueryManager(
-      oauthTokenFromSecureStorage,
-      query
-    );
-    return response.boards;
+    const allBoards: any[] = [];
+    for (let page = 1; page <= MAX_PAGES; page++) {
+      const response = await graphQLQueryManager(
+        oauthTokenFromSecureStorage,
+        query,
+        { limit: PAGE_SIZE, page }
+      );
+
+      const batch = response.boards ?? [];
+      allBoards.push(...batch);
+
+      // A short page means we've reached the end.
+      if (batch.length < PAGE_SIZE) {
+        break;
+      }
+    }
+
+    return allBoards;
   } catch (err) {
     throw new Error(err);
   }
@@ -100,33 +117,9 @@ const createWebhookOnBoardAuthed = async (
   }
 };
 
-const getUpdateAssets = async (token: string, updateId: string) => {
-  try {
-    const query = `
-          query ($updateId: ID!) {
-            updates (ids: [$updateId]) {
-              assets {
-                public_url
-                name
-                file_size
-                url
-              }
-            }
-          }
-        `;
-    const variables = { updateId };
-    const response = await graphQLQueryManager(token, query, variables);
-
-    return response.updates[0].assets;
-  } catch (err) {
-    throw new Error(err);
-  }
-};
-
 export {
   getAllBoardsOnAccount,
   getAllWebhooksOnBoard,
   deleteWebhook,
   createWebhookOnBoardAuthed,
-  getUpdateAssets,
 };

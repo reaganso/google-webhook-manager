@@ -8,7 +8,7 @@
     "dev-server": "npm run stop && cd client && npm run build && cd ../ && concurrently \"ts-node-dev --watch ./.env ./src/app.ts\" \"npm run expose\"",
     "dev:backend": "npm run build && cd client && npm run build && cd ../ && npm run stop && concurrently \"npm run server\" \"npm run expose\"",
     "server": "nodemon --ignore 'local-secure-storage.db.json' --inspect src/app.js",
-    "client": "cd client && npm run start",
+    "client": "cd client && npm run dev",
     "client:build": "cd client && npm run build",
     "expose": "mapps tunnel:create -p 8080",
     "stop": "kill-port 8080 && kill-port 4049 && kill-port 4040",
@@ -17,7 +17,6 @@
   "dependencies": {
     "@mondaycom/apps-cli": "^4.0.0",
     "@mondaycom/apps-sdk": "^3.0.11",
-    "aws-sdk": "^2.1692.0",
     "axios": "^1.7.3",
     "body-parser": "^1.19.0",
     "cors": "^2.8.5",

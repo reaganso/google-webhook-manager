@@ -15,9 +15,9 @@ function ErrorBox({ title, text }) {
 function ErrorToast({ errorMessage, errorMessageSetter }) {
   return (
     <Toast
-      open={!errorMessage}
+      open={Boolean(errorMessage)}
       type={Toast?.types?.NEGATIVE}
-      onClose={() => errorMessageSetter(false)}
+      onClose={() => errorMessageSetter('')}
       className="errorDisplayToast"
     >
       {errorMessage}
@@ -25,4 +25,18 @@ function ErrorToast({ errorMessage, errorMessageSetter }) {
   );
 }
 
-export { ErrorBox, ErrorToast };
+function SuccessToast({ successMessage, successMessageSetter }) {
+  return (
+    <Toast
+      open={Boolean(successMessage)}
+      type={Toast?.types?.POSITIVE}
+      autoHideDuration={3000}
+      onClose={() => successMessageSetter('')}
+      className="successDisplayToast"
+    >
+      {successMessage}
+    </Toast>
+  );
+}
+
+export { ErrorBox, ErrorToast, SuccessToast };

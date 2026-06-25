@@ -5,8 +5,9 @@ const secureStorage = new SecureStorage();
 
 const secureStorageSet = async (key: string, value: unknown): Promise<void> => {
   try {
-    const stringed = typeof value === 'string' ? value : JSON.stringify(value);
-    await secureStorage.set(key, stringed);
+    // The SDK handles primitives (e.g. our token string) and objects on its
+    // own, so we pass the value through as-is and let it round-trip cleanly.
+    await secureStorage.set(key, value as Parameters<typeof secureStorage.set>[1]);
   } catch (error) {
     logger.error(`Error setting item with key ${key}:`, {
       error: error as Error,
@@ -17,8 +18,11 @@ const secureStorageSet = async (key: string, value: unknown): Promise<void> => {
 
 const secureStorageGet = async (key: string): Promise<unknown> => {
   try {
-    const response: any = await secureStorage.get(key);
-    return typeof response === 'string' ? response : JSON.parse(response);
+    // The SDK returns the stored value directly (a string for our token) or
+    // null when the key is missing. We must NOT JSON.parse it here: parsing a
+    // missing/empty value throws and gets mistaken for an auth failure.
+    const response = await secureStorage.get(key);
+    return response ?? null;
   } catch (error) {
     logger.error(`Error getting item with key ${key}:`, {
       error: error as Error,

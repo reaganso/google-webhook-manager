@@ -101,7 +101,7 @@ async function clientAuth(req: Request, res: Response, next: NextFunction) {
       accountId: account_id,
       userId: user_id,
       backToUrl: slug,
-      token: (await secureStorageGet(`${account_id}-token`)) as string,
+      token: (await secureStorageGet(`${user_id}-token`)) as string,
     };
 
     next();
@@ -112,9 +112,9 @@ async function clientAuth(req: Request, res: Response, next: NextFunction) {
 }
 
 async function checkOAuthToken(req: Request, res: Response) {
-  const { userId, accountId, backToUrl } = req.session;
+  const { userId } = req.session;
   try {
-    const storageResponse = await secureStorageGet(`${accountId}-token`);
+    const storageResponse = await secureStorageGet(`${userId}-token`);
 
     const oAuthToken = storageResponse ? storageResponse : null;
 
@@ -127,9 +127,7 @@ async function checkOAuthToken(req: Request, res: Response) {
 
 async function exchangeAuthorizationCodeForToken(
   code: any,
-  user_id: string,
-  account_id: string,
-  slug: string,
+  userId: string,
   clientSecret: string
 ) {
   try {
@@ -147,11 +145,13 @@ async function exchangeAuthorizationCodeForToken(
       }
     );
 
-    // Store Token in secure storage
-    const storageResponse = await secureStorageSet(
-      `${account_id}-token`,
-      tokenResponse.data.access_token
-    );
+    const accessToken = tokenResponse.data?.access_token;
+    if (!accessToken) {
+      throw new Error('OAuth response did not include an access_token');
+    }
+
+    // Store the token per user in secure storage
+    await secureStorageSet(`${userId}-token`, accessToken);
 
     return tokenResponse.data; // return the token data for further use
   } catch (err) {

@@ -1,91 +1,158 @@
-# MondayBaseAppTS
+# Monday Webhook Manager
 
-MondayBaseAppTS is a TypeScript-based application designed to jumpstart a fullstack applicartion with OAuth.
-Note: Deploy to Monday code first to get your live URL.
-The live URL is returned from the BE, where it looks it up in the env manager.
+A fullstack TypeScript app for [monday.com](https://monday.com) that lets account admins manage board webhooks from a UI. Browse every board on the account, subscribe to any of monday's webhook event types, and inspect or delete existing webhooks. The backend exposes a delivery endpoint for each event type and logs every incoming payload, so it doubles as a working reference for handling monday webhooks.
 
-Make sure the following environment variables are added to Monday:
+It is built to deploy to **monday code** and authenticates users via **OAuth**.
 
-1. `CLIENT_ID`
-2. `ENVIRONMENT`
-3. `LIVE_URL`
+## What it does
 
-Make sure these secrets are added to Monday:
+- **OAuth onboarding** – on first load, the app walks the user through monday OAuth and stores their access token in monday's `SecureStorage` (keyed per user).
+- **Board manager (admins only)** – lists all boards on the account with search and pagination. Non-admins are blocked from the UI.
+- **Webhook management** – per board, view the webhooks that exist, subscribe to new ones (21 event types, including those that need a `config` like specific column/group/status targeting), and delete them.
+- **Webhook receiver** – each event type has its own `POST` route that verifies the monday signing secret, answers the monday challenge handshake, and logs the full payload.
 
-1. `CLIENT_SECRET`
-2. `MONDAY_SIGNING_SECRET`
+## Architecture
 
-The OAuth URL is the same as the LIVE_URL and is the live URL you will find after pushing to monday code. EX:
-`https://live1-service-25917229-c13e3373.us.monday.app`
+```
+client/                 React + Vite + MUI frontend (board view rendered inside monday)
+  src/App.jsx           Auth gate: checks OAuth + admin, then renders BoardManager
+  src/components/boardManager/
+                        Board list, webhook table, and the "subscribe" dialog
+src/                    Express + TypeScript backend
+  app.ts                Server entry: CORS, rate limiting, static client, routes
+  routes/               OAuth callback, board/webhook APIs, webhook receiver routes
+  controllers/          Request handlers for boards and webhooks
+  services/monday-service.ts
+                        monday GraphQL calls (boards, webhooks)
+  middlewares/          clientAuth, webhook signature auth, challenge handshake
+  utils/                Secure storage, secrets, env manager, GraphQL client, logging
+  constants/constants.ts
+                        Maps each webhook event type to its delivery path
+```
 
-Redirect URL to put in OAuth
-`https://live1-service-25917229-c13e3373.us.monday.app/oauth/callback`
+### Authentication model
+
+There are two distinct auth paths, and it matters which one a route uses:
+
+- **`clientAuth`** – for requests coming from the frontend. It verifies the monday session token with `CLIENT_SECRET` and pulls `accountId`, `userId`, and `slug` from the token. The user's OAuth token is then read from secure storage. Use this for any board/webhook management API.
+- **`authenticationMiddleware`** – for incoming monday webhooks. It verifies the `MONDAY_SIGNING_SECRET` and reads `accountId`/`userId` from the verified token.
+
+> Always derive `accountId`, `userId`, etc. from the verified token. Never accept them as raw request parameters that bypass auth middleware — that is a security hole.
+
+## Prerequisites
+
+- Node.js (18+ recommended)
+- A monday.com account where you can create an app
+- The monday apps CLI (`@mondaycom/apps-cli`, installed as a dependency and used via `mapps`)
+
+## Monday CLI
+
+To start using the CLI, you must first install it using the following command:
+
+```bash
+npm install -g @mondaycom/apps-cli
+```
+
+After installing the CLI, use the `mapps init` command to add your API token taken from the developers tab:
+
+```bash
+mapps init -t <SECRET_TOKEN>
+```
+
+## Configuration
+
+After deploying once (see below), add these in the monday **Code** tab.
+
+**Environment variables**
+
+| Variable      | Description                                                        |
+| ------------- | ------------------------------------------------------------------ |
+| `CLIENT_ID`   | Your app's OAuth client ID                                         |
+| `ENVIRONMENT` | Environment label (e.g. `production`)                              |
+| `LIVE_URL`    | The live URL monday assigns after the first deploy (see step 3)    |
+
+**Secrets**
+
+| Secret                   | Description                                  |
+| ------------------------ | -------------------------------------------- |
+| `CLIENT_SECRET`          | Your app's OAuth client secret               |
+| `MONDAY_SIGNING_SECRET`  | Used to verify incoming webhook signatures   |
+
+**OAuth URLs** (set in your app's OAuth settings)
+
+- OAuth URL: your `LIVE_URL`, e.g. `https://live1-service-25917229-c13e3373.us.monday.app`
+- Redirect URL: `LIVE_URL` + `/oauth/callback`
 
 ## Installation
 
-To install the app, follow these steps:
-
-1. Clone the repository
-
-2. Navigate to the project directory:
-   ```bash
-   cd MondayBaseAppTS
-   ```
-3. Install dependencies:
-
-   ```bash
-   npm install
-   ```
-
-4. Install FE dependencies:
-   ```bash
-   cd client npm install
-   ```
-
-## Usage
-
-To start the application, run:
-
 ```bash
-npm start
+# Clone the repo, then from the project root:
+npm install
+
+# Install frontend dependencies:
+cd client && npm install && cd ..
 ```
 
-To deploy the code from the <b>root</b> run:
+## Deployment
+
+monday assigns the `LIVE_URL` only after the app has been deployed, so the first deploy is a bit of a bootstrap:
+
+1. **Deploy from the project root** (builds the client and pushes to monday code):
+
+   ```bash
+   npm run deploy
+   ```
+
+   The first run takes ~10–20 minutes.
+
+2. **Add config** – in the monday **Code** tab, add the environment variables and secrets listed above.
+
+3. **Get the live URL** – promote the app to **live** once. After a minute the live URL appears; set it as `LIVE_URL` and fill in your OAuth URL / redirect URL.
+
+4. **Add the frontend feature** – create a new version of the app, go to **Features → add a Board View** using the "nothing" template, rename it, click **Add build**, and set the route to `/view`. Save.
+
+5. **Redeploy**:
+
+   ```bash
+   npm run deploy
+   ```
+
+   This run takes ~5–10 minutes. Promote to live.
+
+6. **Install** – under **Manage → Install app**, install it, then add the board view to a board to test.
+
+## Local development
 
 ```bash
-npm run deploy
+# Run the backend with live reload + a monday tunnel
+npm run dev-server
+
+# Or run the frontend dev server on its own
+npm run client
 ```
 
-First run will take 10-20 minutes.
+Useful scripts:
 
-Then go to the Monday code tab -- and enter the mentioned env varaibles and secrets.
+| Script               | What it does                                              |
+| -------------------- | --------------------------------------------------------- |
+| `npm start`          | Run the compiled server (`dist/app.js`)                   |
+| `npm run build`      | Compile TypeScript                                        |
+| `npm run client:build` | Build the React client                                  |
+| `npm run expose`     | Create a monday tunnel to port 8080                       |
+| `npm run stop`       | Free ports 8080/4049/4040                                 |
+| `npm run deploy`     | Build the client and push to monday code                  |
 
-The Live URL will need the app to be promoted to live 1x and then it takes a minute to show up.
+> A `delete-oauth-token` endpoint is exposed only when `NODE_ENV=development`, for clearing a user's stored token while testing. Don't ship it enabled.
 
-Make a new version of the app in the dashboard.
+## Webhook events
 
-Then to add your FE go to features, add a board view using the nothing template. Change the name. Click add build change the route to /view. Save it.
+The app can subscribe a board to any of the following events. Each is delivered to its own backend route (see `src/constants/constants.ts`) and logged. Events marked _config_ require additional targeting (column, group, or status value), which is set in the subscribe dialog.
 
-Rerun
+`change_name`, `create_item`, `item_archived`, `item_deleted`, `item_moved_to_any_group`, `item_moved_to_specific_group` _(config)_, `item_restored`, `create_subitem`, `change_subitem_name`, `move_subitem`, `subitem_archived`, `subitem_deleted`, `create_column`, `create_update`, `edit_update`, `delete_update`, `create_subitem_update`, `change_column_value`, `change_status_column_value` _(config)_, `change_subitem_column_value`, `change_specific_column_value` _(config)_
 
-```bash
-npm run deploy
-```
-
-This run should take around 5-10m.
-
-Promote to live.
-
-Go to install under manage -- click install app.
-
-Then add your board view into a board to test and you now have a base app!
+By default the receiver only logs payloads. To actually do something with an event, extend `logWebhookPayload` in `src/utils/webhook-logger.ts` (or swap in your own handler on the relevant route).
 
 ## Notes
 
-Anything run from the FE client should go through the clientAuth middleware and have the accountId, userId, etc take from the token.
-Anything coming from a monday board should be run through the authorizationMiddleware and things should be taken from the token.
-Passing in accountIds, userIds and not having them go through auth middleware is dangerous.
-
-On uninstall the app will delete the secure storage token
-
-Reasons for failures -- your mapps version is out of date!
+- OAuth tokens live in monday's `SecureStorage`, keyed per user (`<userId>-token`). The dev-only `delete-oauth-token` endpoint is the built-in way to clear one while testing.
+- A common cause of deploy/runtime failures is an out-of-date `mapps` CLI — update it if things break unexpectedly.

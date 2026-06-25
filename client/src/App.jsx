@@ -8,31 +8,35 @@ import axios from 'axios';
 
 import OAuthRedirect from './utility/oauthRedirect';
 import { ErrorBox } from './utility/ErrorDisplay';
-import S3Config from './components/s3Config/s3Config';
 import BoardManager from './components/boardManager/boardManager';
 
 const monday = mondaySdk();
 const App = () => {
   const [loaded, setLoaded] = useState(false);
   const [auth, setAuth] = useState(false);
+  const [isAdmin, setIsAdmin] = useState(false);
   const [authError, setAuthError] = useState(false);
 
   const checkAuth = async () => {
     try {
       const sessionToken = await monday.get('sessionToken');
       const context = await monday.get('context');
+
+      // Only admins are allowed to manage webhooks from the UI.
+      setIsAdmin(Boolean(context?.data?.user?.isAdmin));
+
       const response = await axios.post(
         '/api/monday/oauth-flow',
         { context },
         { headers: { authorization: sessionToken.data } }
       );
-      console.log('auth response', response.data);
       setAuth(response.data.authenticated);
       setLoaded(true);
     } catch (error) {
       console.error(error);
       setAuthError(error.stack);
       setAuth(false);
+      setLoaded(true);
     }
   };
 
@@ -54,20 +58,40 @@ const App = () => {
     );
   }
 
+  if (authError) {
+    return (
+      <div className="App" style={{ padding: 20 }}>
+        <div className="errorDisplayForm">
+          <ErrorBox title="Authentication Check Failed" text={authError} />
+        </div>
+      </div>
+    );
+  }
+
+  if (!auth) {
+    return (
+      <div className="App" style={{ padding: 20 }}>
+        <OAuthRedirect />
+      </div>
+    );
+  }
+
+  if (!isAdmin) {
+    return (
+      <div className="App" style={{ padding: 20 }}>
+        <div className="errorDisplayForm">
+          <ErrorBox
+            title="Admins only"
+            text="You must be a Monday account admin to manage webhooks. Please contact an admin on your account."
+          />
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="App" style={{ padding: 20 }}>
-      {auth ? (
-        <div style={{ display: 'flex', justifyContent: 'center' }}>
-          <div>
-            <S3Config />
-          </div>
-          <div>
-            <BoardManager />
-          </div>
-        </div>
-      ) : (
-        <OAuthRedirect />
-      )}
+      <BoardManager />
     </div>
   );
 };

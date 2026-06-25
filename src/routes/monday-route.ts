@@ -13,13 +13,10 @@ import {
   handleGetAllWebhooksOnBoard,
   handleDeleteWebhook,
   handleCreateWebhookAuthed,
-  handleCreateUpdate,
-  handleDeleteUpdate,
-  handleEditUpdate,
 } from '../controllers/monday-controller';
 import { getSecret } from '../utils/secrets-manager';
 import { EnvManager } from '../utils/env-manager';
-import { writeJsonToFile } from '../utils/write-to-file';
+import { logWebhookPayload } from '../utils/webhook-logger';
 
 import { secureStorageDelete } from '../utils/secure-storage';
 
@@ -43,8 +40,6 @@ router.get('/oauth/callback', async (req, res) => {
     await exchangeAuthorizationCodeForToken(
       code,
       user_id,
-      account_id,
-      slug,
       clientSecret as string
     );
 
@@ -67,9 +62,9 @@ if (process.env.NODE_ENV === 'development') {
   // On a DRAFT ONLY app, you can add the env variable NODE_ENV=development but you have to fully
   // rebuild, redploy the app and remove the env variable to unexspose this endpoint
   router.post('/delete-oauth-token', async (req, res) => {
-    const { user_id, account_id, slug } = req.body;
+    const { user_id } = req.body;
     try {
-      await secureStorageDelete(`${user_id}-${account_id}-${slug}`);
+      await secureStorageDelete(`${user_id}-token`);
       return res.status(200).send({ success: true });
     } catch (err) {
       logger.error((err as Error).message);
@@ -95,137 +90,142 @@ router.delete('/delete-webhook/:webhookId', clientAuth, handleDeleteWebhook);
 // The 3 types of webhook events that can be received from monday.com
 // authed webhooks when the authentication is decoded will provide the userID of the user who created the webhook, the accountID of the account the webhook
 // it will not provide the backtoURl or slug
+//
+// Every webhook route below ends in `logWebhookPayload`. YOUR ENDPOINT GOES
+// HERE: add your per-event handling in that handler
+// (src/utils/webhook-logger.ts), or swap `logWebhookPayload` for your own
+// handler on the specific route(s) you care about.
 router.post(
   '/create-update',
   webhookChallenge,
   authenticationMiddleware,
-  writeJsonToFile
+  logWebhookPayload
 );
 
 router.post(
   '/delete-update',
   webhookChallenge,
   authenticationMiddleware,
-  writeJsonToFile
+  logWebhookPayload
 );
 
 router.post(
   '/edit-update',
   webhookChallenge,
   authenticationMiddleware,
-  writeJsonToFile
+  logWebhookPayload
 );
 
 router.post(
   '/change-column-value',
   webhookChallenge,
   authenticationMiddleware,
-  writeJsonToFile
+  logWebhookPayload
 );
 
 router.post(
   '/change-status-column-value',
   webhookChallenge,
   authenticationMiddleware,
-  writeJsonToFile
+  logWebhookPayload
 );
 
 router.post(
   '/change-subitem-column-value',
   webhookChallenge,
   authenticationMiddleware,
-  writeJsonToFile
+  logWebhookPayload
 );
 
 router.post(
   '/change-name',
   webhookChallenge,
   authenticationMiddleware,
-  writeJsonToFile
+  logWebhookPayload
 );
 
 router.post(
   '/create-item',
   webhookChallenge,
   authenticationMiddleware,
-  writeJsonToFile
+  logWebhookPayload
 );
 
 router.post(
   '/item-archived',
   webhookChallenge,
   authenticationMiddleware,
-  writeJsonToFile
+  logWebhookPayload
 );
 
 router.post(
   '/item-deleted',
   webhookChallenge,
   authenticationMiddleware,
-  writeJsonToFile
+  logWebhookPayload
 );
 
 router.post(
   '/item-moved-to-any-group',
   webhookChallenge,
   authenticationMiddleware,
-  writeJsonToFile
+  logWebhookPayload
 );
 
 router.post(
   '/item-restored',
   webhookChallenge,
   authenticationMiddleware,
-  writeJsonToFile
+  logWebhookPayload
 );
 
 router.post(
   '/create-subitem',
   webhookChallenge,
   authenticationMiddleware,
-  writeJsonToFile
+  logWebhookPayload
 );
 
 router.post(
   '/change-subitem-name',
   webhookChallenge,
   authenticationMiddleware,
-  writeJsonToFile
+  logWebhookPayload
 );
 
 router.post(
   '/move-subitem',
   webhookChallenge,
   authenticationMiddleware,
-  writeJsonToFile
+  logWebhookPayload
 );
 
 router.post(
   '/subitem-archived',
   webhookChallenge,
   authenticationMiddleware,
-  writeJsonToFile
+  logWebhookPayload
 );
 
 router.post(
   '/subitem-deleted',
   webhookChallenge,
   authenticationMiddleware,
-  writeJsonToFile
+  logWebhookPayload
 );
 
 router.post(
   '/create-column',
   webhookChallenge,
   authenticationMiddleware,
-  writeJsonToFile
+  logWebhookPayload
 );
 
 router.post(
   '/create-subitem-update',
   webhookChallenge,
   authenticationMiddleware,
-  writeJsonToFile
+  logWebhookPayload
 );
 
 // change_specific_column_value
@@ -233,7 +233,7 @@ router.post(
   '/change-specific-column-value',
   webhookChallenge,
   authenticationMiddleware,
-  writeJsonToFile
+  logWebhookPayload
 );
 
 // item_moved_to_specific_group
@@ -241,7 +241,7 @@ router.post(
   '/item-moved-to-specific-group',
   webhookChallenge,
   authenticationMiddleware,
-  writeJsonToFile
+  logWebhookPayload
 );
 
 export default router;

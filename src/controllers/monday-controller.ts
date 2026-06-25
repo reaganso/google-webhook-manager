@@ -4,12 +4,10 @@ import {
   getAllWebhooksOnBoard,
   deleteWebhook,
   createWebhookOnBoardAuthed,
-  getUpdateAssets,
 } from '../services/monday-service';
-import { webhookURLS } from '../constants/constants';
+import { webhookEventPaths } from '../constants/constants';
 import errorHandler from '../utils/error-handler';
-import logger from '../utils/logger';
-import { deleteFromS3, uploadToS3 } from '../services/s3-service';
+import { EnvManager } from '../utils/env-manager';
 
 const handleGetAllBoardsOnAccount = async (req: Request, res: Response) => {
   try {
@@ -82,15 +80,21 @@ const handleCreateWebhookAuthed = async (req: Request, res: Response) => {
   // https://developer.monday.com/api-reference/reference/webhooks
   const token = req.session.token as string;
   const { boardId, eventType, config } = req.body;
-  const url = webhookURLS[eventType];
 
-  if (!url) {
+  const path = webhookEventPaths[eventType];
+  if (!path) {
     return res.status(400).json({ error: 'Invalid event type' });
   }
 
   if (!boardId) {
     return res.status(400).json({ error: 'Missing board ID' });
   }
+
+  const liveUrl = new EnvManager().get('LIVE_URL');
+  if (!liveUrl) {
+    return res.status(500).json({ error: 'LIVE_URL is not configured' });
+  }
+  const url = `${liveUrl}${path}`;
 
   try {
     const response = await createWebhookOnBoardAuthed(
@@ -106,84 +110,9 @@ const handleCreateWebhookAuthed = async (req: Request, res: Response) => {
   }
 };
 
-const handleCreateUpdate = async (req: Request, res: Response) => {
-  const token = req.session.token as string;
-
-  // if replyId exists, it is a reply in the update and will also fire the edit update, it will be captured in the next webhook event for edit
-  if (req.body.event.replyId) {
-    return res.status(200).json({ message: 'Reply' });
-  }
-  try {
-    const assets = await getUpdateAssets(token, req.body.event.updateId);
-
-    if (!assets) {
-      return res.status(200).json(req.body);
-    }
-
-    assets.forEach(async (asset: any) => {
-      await uploadToS3(
-        asset.public_url,
-        req.session.userId,
-        req.session.accountId,
-        req.body.event.updateId,
-        req.body.event.boardId,
-        asset.name
-      );
-    });
-
-    return res.status(200).json(req.body);
-  } catch (err) {
-    res.status(500).json({ error: (err as Error).message });
-  }
-};
-
-const handleDeleteUpdate = async (req: Request, res: Response) => {
-  try {
-    await deleteFromS3(
-      req.session.userId,
-      req.session.accountId,
-      req.body.event.boardId,
-      req.body.event.updateId
-    );
-
-    return res.status(200).json(req.body);
-  } catch (err) {
-    res.status(500).json({ error: (err as Error).message });
-  }
-};
-
-const handleEditUpdate = async (req: Request, res: Response) => {
-  const token = req.session.token as string;
-  try {
-    const assets = await getUpdateAssets(token, req.body.event.updateId);
-
-    if (!assets) {
-      return res.status(200).json(req.body);
-    }
-
-    assets.forEach(async (asset: any) => {
-      await uploadToS3(
-        asset.public_url,
-        req.session.userId,
-        req.session.accountId,
-        req.body.event.updateId,
-        req.body.event.boardId,
-        asset.name
-      );
-    });
-
-    return res.status(200).json(req.body);
-  } catch (err) {
-    res.status(500).json({ error: (err as Error).message });
-  }
-};
-
 export {
   handleGetAllBoardsOnAccount,
   handleGetAllWebhooksOnBoard,
   handleDeleteWebhook,
   handleCreateWebhookAuthed,
-  handleCreateUpdate,
-  handleDeleteUpdate,
-  handleEditUpdate,
 };
