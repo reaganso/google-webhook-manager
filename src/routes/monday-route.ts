@@ -16,7 +16,7 @@ import {
 } from '../controllers/monday-controller';
 import { getSecret } from '../utils/secrets-manager';
 import { EnvManager } from '../utils/env-manager';
-import { logWebhookPayload } from '../utils/webhook-logger';
+import { handleIncomingWebhook } from '../controllers/webhook-controller';
 
 import { secureStorageDelete } from '../utils/secure-storage';
 
@@ -91,143 +91,144 @@ router.delete('/delete-webhook/:webhookId', clientAuth, handleDeleteWebhook);
 // authed webhooks when the authentication is decoded will provide the userID of the user who created the webhook, the accountID of the account the webhook
 // it will not provide the backtoURl or slug
 //
-// Every webhook route below ends in `logWebhookPayload`, which acknowledges
-// monday and then forwards the payload to the OUTSIDE SYSTEM. That external
-// system exposes its own POST endpoint per event type, reached at
-// `<EXTERNAL_SYSTEM_URL><event path>` (paths defined in src/constants/constants.ts).
-// To change where/how payloads are delivered, edit `forwardToExternalSystem`
-// in src/utils/webhook-logger.ts.
+// Every webhook route below ends in `handleIncomingWebhook`
+// (src/controllers/webhook-controller.ts), which acknowledges monday and then
+// forwards the payload to the OUTSIDE SYSTEM. That external system exposes its
+// own POST endpoint per event type, reached at `<EXTERNAL_SYSTEM_URL><event path>`
+// (paths defined in src/constants/constants.ts). To change where/how payloads
+// are delivered, edit `forwardToExternalSystem` in
+// src/services/forwarding-service.ts.
 router.post(
   '/create-update',
   webhookChallenge,
   authenticationMiddleware,
-  logWebhookPayload
+  handleIncomingWebhook
 );
 
 router.post(
   '/delete-update',
   webhookChallenge,
   authenticationMiddleware,
-  logWebhookPayload
+  handleIncomingWebhook
 );
 
 router.post(
   '/edit-update',
   webhookChallenge,
   authenticationMiddleware,
-  logWebhookPayload
+  handleIncomingWebhook
 );
 
 router.post(
   '/change-column-value',
   webhookChallenge,
   authenticationMiddleware,
-  logWebhookPayload
+  handleIncomingWebhook
 );
 
 router.post(
   '/change-status-column-value',
   webhookChallenge,
   authenticationMiddleware,
-  logWebhookPayload
+  handleIncomingWebhook
 );
 
 router.post(
   '/change-subitem-column-value',
   webhookChallenge,
   authenticationMiddleware,
-  logWebhookPayload
+  handleIncomingWebhook
 );
 
 router.post(
   '/change-name',
   webhookChallenge,
   authenticationMiddleware,
-  logWebhookPayload
+  handleIncomingWebhook
 );
 
 router.post(
   '/create-item',
   webhookChallenge,
   authenticationMiddleware,
-  logWebhookPayload
+  handleIncomingWebhook
 );
 
 router.post(
   '/item-archived',
   webhookChallenge,
   authenticationMiddleware,
-  logWebhookPayload
+  handleIncomingWebhook
 );
 
 router.post(
   '/item-deleted',
   webhookChallenge,
   authenticationMiddleware,
-  logWebhookPayload
+  handleIncomingWebhook
 );
 
 router.post(
   '/item-moved-to-any-group',
   webhookChallenge,
   authenticationMiddleware,
-  logWebhookPayload
+  handleIncomingWebhook
 );
 
 router.post(
   '/item-restored',
   webhookChallenge,
   authenticationMiddleware,
-  logWebhookPayload
+  handleIncomingWebhook
 );
 
 router.post(
   '/create-subitem',
   webhookChallenge,
   authenticationMiddleware,
-  logWebhookPayload
+  handleIncomingWebhook
 );
 
 router.post(
   '/change-subitem-name',
   webhookChallenge,
   authenticationMiddleware,
-  logWebhookPayload
+  handleIncomingWebhook
 );
 
 router.post(
   '/move-subitem',
   webhookChallenge,
   authenticationMiddleware,
-  logWebhookPayload
+  handleIncomingWebhook
 );
 
 router.post(
   '/subitem-archived',
   webhookChallenge,
   authenticationMiddleware,
-  logWebhookPayload
+  handleIncomingWebhook
 );
 
 router.post(
   '/subitem-deleted',
   webhookChallenge,
   authenticationMiddleware,
-  logWebhookPayload
+  handleIncomingWebhook
 );
 
 router.post(
   '/create-column',
   webhookChallenge,
   authenticationMiddleware,
-  logWebhookPayload
+  handleIncomingWebhook
 );
 
 router.post(
   '/create-subitem-update',
   webhookChallenge,
   authenticationMiddleware,
-  logWebhookPayload
+  handleIncomingWebhook
 );
 
 // change_specific_column_value
@@ -235,7 +236,7 @@ router.post(
   '/change-specific-column-value',
   webhookChallenge,
   authenticationMiddleware,
-  logWebhookPayload
+  handleIncomingWebhook
 );
 
 // item_moved_to_specific_group
@@ -243,7 +244,7 @@ router.post(
   '/item-moved-to-specific-group',
   webhookChallenge,
   authenticationMiddleware,
-  logWebhookPayload
+  handleIncomingWebhook
 );
 
 export default router;

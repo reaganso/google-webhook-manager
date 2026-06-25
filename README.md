@@ -21,9 +21,11 @@ client/                 React + Vite + MUI frontend (board view rendered inside 
 src/                    Express + TypeScript backend
   app.ts                Server entry: CORS, rate limiting, static client, routes
   routes/               OAuth callback, board/webhook APIs, webhook receiver routes
-  controllers/          Request handlers for boards and webhooks
+  controllers/          Request handlers (boards/webhooks API + incoming webhook receiver)
   services/monday-service.ts
                         monday GraphQL calls (boards, webhooks)
+  services/forwarding-service.ts
+                        Forwards incoming webhook payloads to the outside system
   middlewares/          clientAuth, webhook signature auth, challenge handshake
   utils/                Secure storage, secrets, env manager, GraphQL client, logging
   constants/constants.ts
@@ -155,7 +157,7 @@ The app can subscribe a board to any of the following events. Each is delivered 
 
 Each receiver logs the payload, acknowledges monday immediately, then forwards the raw payload to an outside system. The destination is built as `<EXTERNAL_SYSTEM_URL><event path>` — i.e. the outside system is expected to expose the same per-event paths this app uses (see `src/constants/constants.ts`), so a `create_item` event is POSTed to `<EXTERNAL_SYSTEM_URL>/create-item`. Forwarding is fire-and-forget after the monday ack, so a slow or failing external system never causes monday to retry or disable the webhook. If `EXTERNAL_SYSTEM_URL` is unset, payloads are only logged.
 
-To change where/how payloads are delivered (transform the body, route specific events elsewhere, etc.), edit `forwardToExternalSystem` in `src/utils/webhook-logger.ts`.
+To change where/how payloads are delivered (transform the body, route specific events elsewhere, etc.), edit `forwardToExternalSystem` in `src/services/forwarding-service.ts`. The Express handler that receives each webhook lives in `src/controllers/webhook-controller.ts`.
 
 > **TODO — auth discovery:** We don't yet know how the outside system authenticates incoming requests (e.g. bearer token, API key header, HMAC signature, mTLS). Forwarded requests currently send **no auth**. Once the external system's auth scheme is confirmed, add the appropriate credentials/headers in `forwardToExternalSystem` and document any new secret/env var here.
 
