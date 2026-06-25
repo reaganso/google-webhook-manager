@@ -65,11 +65,12 @@ After deploying once (see below), add these in the monday **Code** tab.
 
 **Environment variables**
 
-| Variable      | Description                                                        |
-| ------------- | ------------------------------------------------------------------ |
-| `CLIENT_ID`   | Your app's OAuth client ID                                         |
-| `ENVIRONMENT` | Environment label (e.g. `production`)                              |
-| `LIVE_URL`    | The live URL monday assigns after the first deploy (see step 3)    |
+| Variable             | Description                                                                                 |
+| -------------------- | ------------------------------------------------------------------------------------------- |
+| `CLIENT_ID`          | Your app's OAuth client ID                                                                  |
+| `ENVIRONMENT`        | Environment label (e.g. `production`)                                                       |
+| `LIVE_URL`           | The live URL monday assigns after the first deploy (see step 3)                             |
+| `EXTERNAL_SYSTEM_URL`| Base URL of the outside system that webhook payloads are forwarded to (see Webhook events). If unset, payloads are only logged and not forwarded. |
 
 **Secrets**
 
@@ -150,7 +151,13 @@ The app can subscribe a board to any of the following events. Each is delivered 
 
 `change_name`, `create_item`, `item_archived`, `item_deleted`, `item_moved_to_any_group`, `item_moved_to_specific_group` _(config)_, `item_restored`, `create_subitem`, `change_subitem_name`, `move_subitem`, `subitem_archived`, `subitem_deleted`, `create_column`, `create_update`, `edit_update`, `delete_update`, `create_subitem_update`, `change_column_value`, `change_status_column_value` _(config)_, `change_subitem_column_value`, `change_specific_column_value` _(config)_
 
-By default the receiver only logs payloads. To actually do something with an event, extend `logWebhookPayload` in `src/utils/webhook-logger.ts` (or swap in your own handler on the relevant route).
+### Forwarding to an outside system
+
+Each receiver logs the payload, acknowledges monday immediately, then forwards the raw payload to an outside system. The destination is built as `<EXTERNAL_SYSTEM_URL><event path>` — i.e. the outside system is expected to expose the same per-event paths this app uses (see `src/constants/constants.ts`), so a `create_item` event is POSTed to `<EXTERNAL_SYSTEM_URL>/create-item`. Forwarding is fire-and-forget after the monday ack, so a slow or failing external system never causes monday to retry or disable the webhook. If `EXTERNAL_SYSTEM_URL` is unset, payloads are only logged.
+
+To change where/how payloads are delivered (transform the body, route specific events elsewhere, etc.), edit `forwardToExternalSystem` in `src/utils/webhook-logger.ts`.
+
+> **TODO — auth discovery:** We don't yet know how the outside system authenticates incoming requests (e.g. bearer token, API key header, HMAC signature, mTLS). Forwarded requests currently send **no auth**. Once the external system's auth scheme is confirmed, add the appropriate credentials/headers in `forwardToExternalSystem` and document any new secret/env var here.
 
 ## Notes
 

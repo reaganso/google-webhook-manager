@@ -91,10 +91,12 @@ router.delete('/delete-webhook/:webhookId', clientAuth, handleDeleteWebhook);
 // authed webhooks when the authentication is decoded will provide the userID of the user who created the webhook, the accountID of the account the webhook
 // it will not provide the backtoURl or slug
 //
-// Every webhook route below ends in `logWebhookPayload`. YOUR ENDPOINT GOES
-// HERE: add your per-event handling in that handler
-// (src/utils/webhook-logger.ts), or swap `logWebhookPayload` for your own
-// handler on the specific route(s) you care about.
+// Every webhook route below ends in `logWebhookPayload`, which acknowledges
+// monday and then forwards the payload to the OUTSIDE SYSTEM. That external
+// system exposes its own POST endpoint per event type, reached at
+// `<EXTERNAL_SYSTEM_URL><event path>` (paths defined in src/constants/constants.ts).
+// To change where/how payloads are delivered, edit `forwardToExternalSystem`
+// in src/utils/webhook-logger.ts.
 router.post(
   '/create-update',
   webhookChallenge,
